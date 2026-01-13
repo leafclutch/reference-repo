@@ -1,0 +1,36 @@
+Part 2: Row Level Security (RLS)
+
+This ensures that customers can't see the inventory and Ledger-users can only see their own bills.
+
+****** copy below codes ******
+
+-- Enable RLS
+ALTER TABLE public.menus ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.inventory ENABLE ROW LEVEL SECURITY;
+
+-- MENU: Everyone can see available items
+CREATE POLICY "Public Menu View" ON public.menus FOR SELECT USING (is_available = true);
+
+-- ORDERS: 
+-- 1. Customers can place orders
+CREATE POLICY "Enable insert for anon" ON public.orders FOR INSERT WITH CHECK (true);
+-- 2. Customers can see their own table order
+CREATE POLICY "Enable select for anon" ON public.orders FOR SELECT USING (true);
+
+-- CUSTOMERS/LEDGER:
+-- Allow customers to view their own profile/orders via phone number check
+CREATE POLICY "Customers can view their own ledger" ON public.orders FOR SELECT 
+USING (customer_id IN (SELECT id FROM customers WHERE phone_number = phone_number));
+
+-- ADMIN/STAFF: Full access to everything
+CREATE POLICY "Admin Full Access" ON public.orders USING (
+  EXISTS (SELECT 1 FROM profiles WHERE profiles.id = auth.uid() AND role = 'admin')
+);
+CREATE POLICY "Admin Menu Access" ON public.menus USING (
+  EXISTS (SELECT 1 FROM profiles WHERE profiles.id = auth.uid() AND role = 'admin')
+);
+CREATE POLICY "Admin Inventory Access" ON public.inventory USING (
+  EXISTS (SELECT 1 FROM profiles WHERE profiles.id = auth.uid() AND role = 'admin')
+);

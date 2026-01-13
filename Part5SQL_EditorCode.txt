@@ -1,0 +1,12 @@
+-- 1. Add the customer_message column to the orders table
+ALTER TABLE public.orders 
+ADD COLUMN IF NOT EXISTS customer_message text;
+
+-- 2. Ensure all payment related columns exist for the dashboard
+ALTER TABLE public.orders 
+ADD COLUMN IF NOT EXISTS cash_amount numeric DEFAULT 0,
+ADD COLUMN IF NOT EXISTS online_amount numeric DEFAULT 0,
+ADD COLUMN IF NOT EXISTS discount_amount numeric DEFAULT 0;
+
+-- 3. Refresh the cache by adding a comment
+COMMENT ON COLUMN public.orders.customer_message IS 'Notes for the customer regarding order modifications';

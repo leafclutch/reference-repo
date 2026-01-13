@@ -1,0 +1,279 @@
+# ✅ **FULL MASTER PROMPT — RESTAURANT QR ORDERING + SUPABASE SYSTEM (FINAL VERSION)**
+
+I want you to act as a **senior full-stack architect** and help me build a complete **QR-based restaurant ordering system** using **Supabase + HTML/JS frontend** hosted on **Cloudflare Pages / GitHub Pages**.
+
+Below is **EVERY requirement, feature, security detail, scalability expectation, and sync rule** I want in the system. Read everything carefully and use this as the single source of truth.
+
+---
+
+# 🚀 **1. SYSTEM OVERVIEW**
+
+I want to build a restaurant system where:
+
+1. Customers scan a **table-specific QR code**.
+2. They see a **mobile-friendly menu webpage** (no login, no app download).
+3. They can **select menu items + quantity**.
+4. They submit the order.
+5. The order instantly appears on a **Reception/Manager Dashboard**.
+6. Items, prices, and totals should calculate automatically.
+7. The system must be able to handle **100+ simultaneous customers/orders** smoothly.
+8. The entire system should be free (open-source + Supabase free tier).
+
+---
+
+# 🍽 **2. MENU SYSTEM REQUIREMENTS**
+
+* Menu stored in **Supabase Table: menus**.
+* It should have:
+
+  * category
+  * item_name
+  * price
+  * description (optional)
+  * is_available (boolean, to turn off an item)
+* Website must load the menu **very fast**.
+* Menu displayed in:
+
+  * Categories
+  * Today’s Special section
+* Fully mobile-friendly UI only using:
+
+  * HTML
+  * CSS
+  * Vanilla JS or lightweight framework
+
+---
+
+# 🧾 **3. QR CODE SYSTEM REQUIREMENTS**
+
+I have **5–50 tables**.
+
+Structure:
+
+* QR1 → Table 1
+* QR2 → Table 2
+* … and so on.
+
+When someone scans:
+
+* URL should contain a table ID, example:
+
+  ```
+  https://mydomain.com/menu?table=3
+  ```
+* This table ID must be included in the order sent to Supabase.
+
+---
+
+# 🛒 **4. ORDER SYSTEM REQUIREMENTS**
+
+Customers must be able to:
+
+* Add items to cart
+* Increase/decrease quantity
+* See live total
+* Press **Place Order**
+
+When submitted:
+
+* Data goes into Supabase table: **orders**
+
+Orders table fields:
+
+* id
+* table_number
+* order_items (JSON)
+* total_amount
+* status (“pending”, “preparing”, “served”)
+* timestamp
+
+Example order_items JSON:
+
+```json
+[
+  { "item": "Paneer Butter Masala", "qty": 2, "price": 220 },
+  { "item": "Naan", "qty": 4, "price": 20 }
+]
+```
+
+---
+
+# 🖥 **5. RECEPTION / MANAGER DASHBOARD REQUIREMENTS**
+
+Separate admin page accessible only with login.
+
+Features:
+
+* View all orders in realtime
+* Table-wise filtering
+* Update order status (Pending → Preparing → Served)
+* Auto-calc total amount
+* Daily summary
+* Date-wise filter
+* Export (CSV/Excel)
+* Manager can mark items unavailable
+* Manager can change item price
+
+Security:
+
+* Supabase Auth for admin login only
+* Customers must NOT have access to dashboard
+* Customers must NOT be able to update DB directly
+
+---
+
+# 🔒 **6. SECURITY REQUIREMENTS**
+
+Strict rules:
+
+✔ Customers = anonymous, **read-only menu**
+✔ Only admins can write/edit menu
+✔ Customers can **only insert orders**, not read others' orders
+✔ Row-Level Security (RLS) must be configured:
+
+### RLS Rules Needed:
+
+* menus table:
+
+  * `select: true for anon`
+  * `insert/update/delete: only for admin role`
+* orders table:
+
+  * `insert: true for anon`
+  * `select/update/delete: only admin`
+
+✔ Use Supabase API keys securely:
+
+* Public anon key → frontend
+* Service key → never used on frontend
+
+✔ Prevent tampering:
+
+* Price should come from DB, not user input.
+* Recalculate final total on the server side.
+
+---
+
+# 📊 **7. GOOGLE SHEETS AUTO-SYNC REQUIREMENTS**
+
+I want:
+
+**Auto-sync Supabase → Google Sheets**
+Using:
+
+* App Script
+  or
+* Zapier / Make.com (free tier if possible)
+  or
+* REST API script running in Google Sheet
+
+Sync Requirements:
+
+* All orders synced in realtime or every minute
+* Manager can open sheet and see daily sale totals
+* No technical staff required
+* Must work automatically
+
+Also need:
+
+* **Export Button** in dashboard:
+  Export orders between selected dates in CSV/Excel.
+
+---
+
+# ⚙️ **8. PERFORMANCE & SCALABILITY REQUIREMENTS**
+
+The system must support:
+
+✔ 100+ simultaneous users
+✔ Fast load time (<2 seconds)
+✔ Supabase real-time for live dashboard
+✔ Light frontend (no heavy frameworks unless needed)
+✔ Works even on low-end smartphones
+
+Supabase free tier can handle:
+
+* Thousands of reads
+* Hundreds of inserts
+* Instant real-time updates
+
+So yes, it should work without problems.
+
+---
+
+# 💰 **9. COST REQUIREMENTS**
+
+I want everything **FREE**, using:
+
+* GitHub Pages or Cloudflare Pages (free hosting)
+* Supabase Free Tier
+* Google Sheets (free)
+* Free QR code generator
+
+All must work with:
+
+* No paid servers
+* No backend hosting
+* No paid automation (if possible)
+
+---
+
+# 📦 **10. FEATURES SUMMARY CHECKLIST**
+
+The AI must ensure all these are included:
+
+### ✔ Menu displayed via QR
+
+### ✔ Table-specific ordering
+
+### ✔ Cart system
+
+### ✔ Place order → goes to Supabase
+
+### ✔ Live orders dashboard
+
+### ✔ Admin login
+
+### ✔ RLS secured
+
+### ✔ Auto-total calculation
+
+### ✔ Daily sales calculation
+
+### ✔ Auto-sync to Google Sheets
+
+### ✔ Export orders (date → date)
+
+### ✔ Works for 100+ people
+
+### ✔ Fully free solution
+
+### ✔ Fast mobile UI
+
+### ✔ No app install required
+
+---
+
+# 🧠 **11. WHAT I EXPECT FROM THE AI**
+
+When I paste this prompt, the AI should produce:
+
+* Database schema
+* RLS policies
+* Supabase API code
+* Frontend code (HTML + CSS + JS)
+* Admin dashboard code
+* Real-time order listener
+* Google Sheets integration script
+* Secure architecture plan
+* Deployment setup
+* Step-by-step implementation instructions
+* QR generation instructions
+
+Everything must be production-ready.
+
+---
+
+# ✅ END OF MASTER PROMPT
+
+

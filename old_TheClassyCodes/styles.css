@@ -1,0 +1,369 @@
+/* styles.css  */
+/* --- Global Reset & Base Styles --- */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f7f6;
+    color: #333;
+}
+
+header {
+    background-color: #2c3e50;
+    /* Dark Blue/Grey */
+    color: white;
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+}
+
+header h1 {
+    font-size: 1.4em;
+}
+
+button,
+.util-button {
+    padding: 8px 15px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    background-color: #3498db;
+    /* Default Blue */
+    color: white;
+    transition: background-color 0.2s;
+}
+
+button:hover,
+.util-button:hover {
+    background-color: #2980b9;
+}
+
+input,
+select {
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+/* Specific Button Styles */
+.logout-button {
+    background-color: #e74c3c;
+}
+
+.logout-button:hover {
+    background-color: #c0392b;
+}
+
+.reset-button {
+    background-color: #f39c12;
+}
+
+.reset-button:hover {
+    background-color: #d35400;
+}
+
+/* Payment Buttons */
+.pay-cash {
+    background-color: #2ecc71;
+}
+
+.pay-online {
+    background-color: #3498db;
+}
+
+.pay-mixed {
+    background-color: #e67e22;
+}
+
+.confirm-split {
+    background-color: #2c3e50;
+}
+
+.cancel-button {
+    background-color: #95a5a6;
+}
+
+/* --- Dashboard Layout (Desktop First) --- */
+
+.dashboard-container {
+    padding: 20px;
+}
+
+.control-panel {
+    background-color: white;
+    padding: 20px;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+    margin-bottom: 20px;
+}
+
+.control-panel h2,
+.data-section h2 {
+    color: #2c3e50;
+    margin-bottom: 15px;
+    font-size: 1.3em;
+}
+
+.control-group {
+    padding: 10px 0;
+    border-top: 1px solid #eee;
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    flex-wrap: wrap;
+    /* Allows wrapping on smaller screens */
+}
+
+.control-group:first-child {
+    border-top: none;
+}
+
+.filter-group-row {
+    justify-content: flex-start;
+}
+
+.control-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 120px;
+}
+
+.control-item label {
+    font-size: 0.85em;
+    margin-bottom: 3px;
+    font-weight: bold;
+}
+
+.control-item input,
+.control-item select {
+    width: 100%;
+}
+
+/* Summary and Reset Groups */
+.summary-actions,
+.table-reset-group {
+    justify-content: space-between;
+}
+
+#daily-summary {
+    font-weight: bold;
+    flex-grow: 1;
+}
+
+.table-reset-group input,
+.table-reset-group button {
+    flex-shrink: 0;
+}
+
+.table-reset-group input {
+    width: 150px;
+}
+
+.table-reset-group button {
+    flex-grow: 1;
+    max-width: 300px;
+}
+
+/* --- Data Tables --- */
+
+.data-section {
+    padding: 20px 0;
+}
+
+.table-wrapper {
+    overflow-x: auto;
+    /* Enables horizontal scrolling for tables on small screens */
+    background: white;
+    border-radius: 8px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
+}
+
+#orders-table,
+#menu-management-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 700px;
+    /* Forces tables to be wide enough for content */
+}
+
+#orders-table th,
+#orders-table td,
+#menu-management-table th,
+#menu-management-table td {
+    border: 1px solid #ddd;
+    padding: 10px 8px;
+    text-align: left;
+    font-size: 0.9em;
+}
+
+#orders-table th,
+#menu-management-table th {
+    background-color: #f0f0f0;
+    font-weight: 600;
+}
+
+/* Status Highlighting */
+.order-status-pending {
+    background-color: #fce4ec;
+}
+
+/* Light Red */
+.order-status-preparing {
+    background-color: #fffde7;
+}
+
+/* Light Yellow */
+.order-status-served {
+    background-color: #e8f5e9;
+}
+
+/* Light Green */
+.order-status-paid {
+    background-color: #f0f0f0;
+    color: #777;
+}
+
+/* Greyed out */
+
+.pending-badge {
+    color: #e74c3c;
+    font-size: 1em;
+    font-weight: bold;
+}
+
+/* --- New Order Alert (Notification) --- */
+.new-order-alert-style {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 15px;
+    background-color: #27ae60;
+    color: white;
+    font-size: 20px;
+    text-align: center;
+    z-index: 1000;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.5);
+    animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+    from {
+        background-color: #27ae60;
+    }
+
+    to {
+        background-color: #2ecc71;
+    }
+}
+
+/* --- Modal Styles --- */
+.modal {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.6);
+    z-index: 2000;
+    justify-content: center;
+    align-items: center;
+}
+
+.modal-content {
+    background: white;
+    padding: 25px;
+    border-radius: 8px;
+    width: 90%;
+    max-width: 400px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+    position: relative;
+}
+
+.close-button {
+    position: absolute;
+    top: 10px;
+    right: 15px;
+    font-size: 1.5em;
+    cursor: pointer;
+    color: #999;
+}
+
+.payment-options {
+    display: flex;
+    gap: 10px;
+    margin: 15px 0;
+}
+
+.payment-options button {
+    flex: 1;
+    padding: 10px;
+}
+
+.mixed-payment-section input {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+
+/* --- Mobile Responsiveness (Screen size < 768px) --- */
+@media (max-width: 768px) {
+
+    .dashboard-container {
+        padding: 10px;
+    }
+
+    header {
+        padding: 10px 15px;
+    }
+
+    header h1 {
+        font-size: 1.2em;
+    }
+
+    /* Stack the filter inputs vertically in the control panel */
+    .filter-group-row {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .control-item {
+        min-width: 100%;
+    }
+
+    /* Stack summary and actions */
+    .summary-actions {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    /* Stack reset controls */
+    .table-reset-group {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .table-reset-group input,
+    .table-reset-group button {
+        max-width: none;
+    }
+
+    .data-section h2 {
+        padding: 0 10px;
+    }
+
+    /* Ensure tables stay scrollable but readable */
+    #orders-table,
+    #menu-management-table {
+        font-size: 0.8em;
+    }
+}

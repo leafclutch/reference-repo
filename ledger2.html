@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aaradhya Restaurant - Credit Ledger</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        .ledger-container {
+            padding: 20px;
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        .customer-card {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .due-amount {
+            color: #e74c3c;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+        }
+
+        .pay-btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <header
+        style="display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+        <h1>Customer Credit Ledger</h1>
+        <a href="dashboard.html" style="text-decoration: none; color: #3498db; font-weight: bold;">← Back to
+            Dashboard</a>
+    </header>
+
+    <div class="ledger-container">
+        <input type="text" id="ledger-search" class="search-box" placeholder="Search by name or phone number..."
+            oninput="filterLedger()">
+
+        <div id="ledger-list">
+            <p>Loading ledger records...</p>
+        </div>
+    </div>
+
+    <script>
+        const SUPABASE_URL = 'https://qmixdgpebjlotrnlumer.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFtaXhkZ3BlYmpsb3Rybmx1bWVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2MzA1MjEsImV4cCI6MjA4MzIwNjUyMX0.5Ytfwwh1mi6TYH5kwpcFQfrZLHSsKWmLieVgCd5b1cI';
+        const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let allCustomers = [];
+
+        async function fetchLedger() {
+            const { data, error } = await supabase
+                .from('customers')
+                .select('*')
+                .gt('total_due', 0) // Only show people who owe money
+                .order('total_due', { ascending: false });
+
+            if (error) {
+                console.error(error);
+                return;
+            }
+
+            allCustomers = data;
+            renderLedger(data);
+        }
+
+        function renderLedger(customers) {
+            const list = document.getElementById('ledger-list');
+            if (customers.length === 0) {
+                list.innerHTML = "<p>No unpaid balances found.</p>";
+                return;
+            }
+
+            list.innerHTML = customers.map(c => `
+                <div class="customer-card">
+                    <div>
+                        <h3 style="margin: 0;">${c.full_name}</h3>
+                        <p style="margin: 5px 0; color: #666;">📞 ${c.phone_number}</p>
+                    </div>
+                    <div style="text-align: right;">
+                        <div class="due-amount">Rs. ${parseFloat(c.total_due).toFixed(2)}</div>
+                        <button class="pay-btn" onclick="clearDues('${c.phone_number}', '${c.full_name}')">Mark as Settled</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function filterLedger() {
+            const term = document.getElementById('ledger-search').value.toLowerCase();
+            const filtered = allCustomers.filter(c =>
+                c.full_name.toLowerCase().includes(term) ||
+                c.phone_number.includes(term)
+            );
+            renderLedger(filtered);
+        }
+
+        async function clearDues(phone, name) {
+            if (!confirm(`Are you sure ${name} has paid their full balance?`)) return;
+
+            const { error } = await supabase
+                .from('customers')
+                .update({ total_due: 0 })
+                .eq('phone_number', phone);
+
+            if (error) alert("Error clearing dues: " + error.message);
+            else fetchLedger();
+        }
+
+        document.addEventListener('DOMContentLoaded', fetchLedger);
+    </script>
+</body>
+
+</html>

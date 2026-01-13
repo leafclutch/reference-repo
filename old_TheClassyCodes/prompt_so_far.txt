@@ -1,0 +1,57 @@
+That's a very smart approach\! Creating a concise, structured summary of your project will save you a lot of time and ensure consistency when working with any AI.
+
+Here is a comprehensive, structured prompt that summarizes your **QR Menu Restaurant Management System**, covering the architecture, technologies, data model, and key logic:
+
+-----
+
+## 📋 Project Summary Prompt: QR Menu Restaurant Management System
+
+This project is a two-part web application for managing restaurant orders: a **Customer Menu Interface** and an **Admin Dashboard**. It uses **Supabase** for its backend, database, authentication, and real-time features.
+
+### 1\. Technology & Folder Structure
+
+  * **Frontend:** HTML, CSS (`styles.css`), JavaScript (Vanilla JS).
+  * **Backend/Database:** Supabase (PostgreSQL, Realtime, RLS, RPC).
+  * **Structure:**
+    ```
+    qr-menu/
+    |- index.html    (Customer Menu Interface)
+    |- menu.js       (Customer Logic)
+    |- dashboard.html (Admin Dashboard)
+    |- admin.html    (Admin Login)
+    |- admin.js      (Admin Logic, Auth, Realtime)
+    |- styles.css
+    ```
+
+### 2\. Database Schema (Supabase PostgreSQL)
+
+| Table | Purpose | Key Columns & Types |
+| :--- | :--- | :--- |
+| `profiles` | User Roles | `id` (UUID, FK to `auth.users`), `role` (Text, CHECK: 'admin'/'customer') |
+| **`menus`** | Menu Items | `id` (UUID), `category` (Text), `item_name` (Text, UNIQUE), `price` (Numeric), `is_available` (Boolean) |
+| **`orders`** | Customer Orders | `id` (UUID), `table_number` (Integer), `created_at` (Timestamp), `status` (Text, CHECK: 'pending'/'preparing'/'served'/'paid'), `total_amount` (Numeric), `order_items` (JSONB), `cash_amount` (Numeric, DEFAULT 0.00), `online_amount` (Numeric, DEFAULT 0.00) |
+
+### 3\. Security & Business Logic (RLS & RPC)
+
+| Feature | Implementation | Description |
+| :--- | :--- | :--- |
+| **Authentication** | `auth.signInWithPassword` (in `admin.js`) | Admin access is restricted via the `profiles` table role check. |
+| **Row Level Security (RLS)** | Enabled on `menus` and `orders`. | **Customers (anon)** can only read `menus` where `is_available = TRUE` and can only `INSERT` into `orders`. **Admins (authenticated)** have full R/W access to both tables. |
+| **Order Placement (RPC)** | **`place_order(table_num, items_to_order)`** (in `menu.js`) | This **security definer function** prevents price manipulation by calculating the `total_amount` and validating `order_items` using the current, secure prices from the `menus` table server-side. |
+
+### 4\. Key Application Logic
+
+#### A. Customer Menu (`index.html`, `menu.js`)
+
+  * **Initialization:** Reads `table` number from the URL query parameter (e.g., `?table=1`).
+  * **Menu Display:** Fetches available items from `menus`, groups them by `category`, and allows customers to manage a local cart.
+  * **Order Flow:** When "Place Order" is clicked, the app calls the **`place_order` RPC** with the table number and item IDs/quantities.
+
+#### B. Admin Dashboard (`dashboard.html`, `admin.js`)
+
+  * **Order Fetching:** Fetches and displays orders, including a client-side fix in `admin.js` to correctly handle **local date filtering** against UTC database timestamps.
+  * **Real-time:** Uses Supabase Realtime to listen for **`INSERT` events** on the `orders` table, triggering an audible/visual notification and refreshing the order list immediately.
+  * **Order Workflow:** Allows admins to update `status` from 'pending' $\rightarrow$ 'preparing' $\rightarrow$ 'served'.
+  * **Payment Processing:** A modal handles payment when status is 'served', allowing for **Cash, Online, or Split** payment methods, which updates the `status` to 'paid' and records `cash_amount`/`online_amount`.
+  * **Menu Management:** Displays and allows direct updating of `price` and `is_available` status for all menu items.
+  * **Reporting:** Dynamically calculates **Daily Sales Summary** (Total, Cash, Online) for the currently filtered date and includes a CSV export function.

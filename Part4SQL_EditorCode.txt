@@ -1,0 +1,19 @@
+-- 1. Add the missing column if it doesn't exist
+ALTER TABLE public.orders 
+ADD COLUMN IF NOT EXISTS served_item_count integer DEFAULT 0;
+
+-- 2. Ensure the status column supports 'pending' (required by your menu.js)
+DO $$ 
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_type WHERE typname = 'order_status') THEN
+        -- If you are using a check constraint instead of an ENUM:
+        ALTER TABLE public.orders DROP CONSTRAINT IF EXISTS orders_status_check;
+        ALTER TABLE public.orders ADD CONSTRAINT orders_status_check 
+        CHECK (status IN ('pending', 'preparing', 'served', 'paid', 'cancelled', 'partially_paid'));
+    END IF;
+END $$;
+
+-- 3. CRITICAL: Refresh the PostgREST cache
+-- Sometimes Supabase "remembers" the old table structure. 
+-- Running a simple comment forces a schema reload.
+COMMENT ON TABLE public.orders IS 'Table for restaurant orders and credit ledger';

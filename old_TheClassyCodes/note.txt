@@ -1,0 +1,12 @@
+Admin: https://siddhartha1104.github.io/new-project-restaurant-management/dashboard.html
+
+QR: https://siddhartha1104.github.io/new-project-restaurant-management/index.html?table=1
+
+qr-menu:
+|- index.html
+|- dashboard.html
+|- admin.js 
+|- admin.html
+|- styles.css 
+|- index-styles.css 
+|- menu.js

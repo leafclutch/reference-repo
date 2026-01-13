@@ -1,0 +1,23 @@
+1. How to create your Email and Password
+
+    Go to your Supabase Dashboard.
+
+    In the left-hand sidebar, click on Authentication (the user icon).
+
+    Click the "Add User" button and select "Create new user".
+
+    Enter the Email and Password you want to use.
+
+    Important: Uncheck the box that says "Send invite email" (so you can log in immediately without waiting for a confirmation link).
+
+    Click Confirm.
+
+2. How the system knows you are an Admin
+
+Because you ran the Trigger code in the SQL step earlier, the moment you click "Confirm" in the Auth tab:
+
+    Supabase automatically creates a record in your profiles table.
+
+    It automatically assigns you the role = 'admin'.
+
+Now, go back to your http://127.0.0.1:5500/admin.html (or your login page), enter those details, and you will be granted access.

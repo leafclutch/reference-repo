@@ -1,0 +1,37 @@
+register domain id pw:
+- aaradhyarestaurant1@gmail.com
+- Aaradhya@123
+
+Gmail id pw:
+- aaradhyarestaurant1@gmail.com
+- aaradhya@123
+
+Cloudflare account
+- software@siddharthapathak.com.np
+- NRA5#%^~>"#Q]"i
+
+
+Supabase id pw:
+
+- software@siddharthapathak.com.np
+- xNQh&qXjx9Q$$ukuVTnX
+
+Database Pw:
+- xNQh&qXjx9Q$$ukuVTnX
+
+project Name: Aaradhya Resturant
+
+
+!!! API_KEYS_OF_SUPABASE !!!
+
+Project URL: https://qmixdgpebjlotrnlumer.supabase.co
+Publishable API Key: sb_publishable_NN-U-AH8ZWW2oejaZjT64w_GZzlaQwu
+anon public = eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFtaXhkZ3BlYmpsb3Rybmx1bWVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2MzA1MjEsImV4cCI6MjA4MzIwNjUyMX0.5Ytfwwh1mi6TYH5kwpcFQfrZLHSsKWmLieVgCd5b1cI
+
+
+Admin dashboard Login:
+email: software@siddharthapathak.com.np
+pw: xNQh&qXjx9Q$$ukuVTnX
+
+---
+

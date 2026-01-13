@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Classy - Dashboard</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        /* --- Status Styling (Matching admin.js logic) --- */
+        .order-status-paid {
+            background-color: #d4edda;
+        }
+
+        .order-status-cancelled {
+            background-color: #f0c5c5;
+            opacity: 0.7;
+            font-style: italic;
+        }
+
+        .order-status-pending,
+        .order-status-preparing {
+            background-color: #fbe5e5;
+        }
+
+        .order-status-served,
+        .order-status-partially_paid {
+            background-color: #fff3cd;
+        }
+
+        /* --- Modal Base Styles --- */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.6);
+            /* Darker overlay */
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background-color: #fefefe;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3);
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+        }
+
+        /* Large Modal for Item Reduction */
+        .modal-content.large-modal {
+            max-width: 750px;
+        }
+
+        .close-button {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+        }
+
+        .close-button:hover,
+        .close-button:focus {
+            color: #000;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        /* --- Item Reduction Modal Specific Styling --- */
+        #reduce-modal-item-list {
+            max-height: 350px;
+            overflow-y: scroll;
+            margin-bottom: 20px;
+            border: 1px solid #eee;
+            padding: 10px;
+            border-radius: 4px;
+        }
+
+        /* Item Row Styling */
+        .reduce-item-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 5px;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .reduce-item-row:last-child {
+            border-bottom: none;
+        }
+
+        .reduce-item-name {
+            flex-basis: 35%;
+            font-weight: 500;
+        }
+
+        .reduce-item-qty {
+            flex-basis: 15%;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .reduce-item-controls {
+            flex-basis: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+        }
+
+        .reduce-item-controls input[type="number"] {
+            width: 60px;
+            padding: 5px;
+            text-align: center;
+            border: 1px solid #ccc;
+            border-radius: 3px;
+            margin-right: 15px;
+        }
+
+        /* Style for read-only (served) items */
+        .reduce-item-row input[readonly] {
+            background-color: #f0f0f0;
+            cursor: not-allowed;
+            border: 1px solid #ddd;
+        }
+
+        .served-item-warning {
+            color: #007bff;
+            font-weight: bold;
+            font-size: 0.8em;
+            margin-left: 5px;
+        }
+
+        /* Final Total Display */
+        #reduce-modal-new-total {
+            color: #2ecc71;
+            /* Green for the new total */
+            font-size: 1.5em;
+        }
+
+        /* Footer for action buttons */
+        .reduce-modal-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 15px;
+            border-top: 1px solid #ccc;
+            margin-top: 10px;
+        }
+
+        /* General Button Styles (using your provided class names for consistency) */
+        .confirm-reduction-btn {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .cancel-btn {
+            background-color: #95a5a6;
+            color: white;
+        }
+
+        .delete-order-btn {
+            background-color: #e74c3c;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+        }
+
+        /* Payment Modal specific styling */
+        .payment-options button {
+            padding: 10px 15px;
+            margin-right: 10px;
+        }
+
+        .pay-cash {
+            background-color: #2ecc71;
+        }
+
+        .pay-online {
+            background-color: #3498db;
+        }
+
+        .pay-mixed {
+            background-color: #e67e22;
+        }
+
+        .mixed-payment-section input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            box-sizing: border-box;
+        }
+
+        /* Manual order link styles: MADE RED AND BIGGER */
+        .manual-order-link {
+            text-decoration: none;
+            background-color: #e74c3c;
+            /* Red background */
+            color: white;
+            padding: 12px 20px;
+            /* Increased padding */
+            border-radius: 6px;
+            /* Slightly rounder edges */
+            font-weight: bold;
+            font-size: 16px;
+            /* Increased font size */
+            transition: background-color 0.3s;
+            white-space: nowrap;
+            /* Prevents wrapping */
+        }
+
+        .manual-order-link:hover {
+            background-color: #c0392b;
+            /* Darker red on hover */
+        }
+
+        /* Flexbox for header alignment */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>The Classy Dashboard</h1>
+        <div class="header-actions">
+            <button id="logout-btn" class="logout-button">Log Out</button>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+
+        <section class="data-section">
+            <h2 id="orders-title">🧾 Today's Orders <span id="pending-count"></span></h2>
+
+            <div class="control-panel">
+                <h2>Order Controls</h2>
+
+                <div class="control-group filter-group-row">
+                    <div class="control-item">
+                        <label for="date-filter">Date:</label>
+                        <input type="date" id="date-filter">
+                    </div>
+                    <div class="control-item">
+                        <label for="status-filter">Status:</label>
+                        <select id="status-filter">
+                            <option value="all">All Statuses</option>
+                            <option value="pending">Pending</option>
+                            <option value="preparing">Preparing</option>
+                            <option value="served">Served</option>
+                            <option value="partially_paid">Partially Paid</option>
+                            <option value="paid">Paid</option>
+                            <option value="cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                    <div class="control-item">
+                        <label for="table-filter">Table No:</label>
+                        <input type="number" id="table-filter" placeholder="Filter by Table">
+                    </div>
+                    <button id="export-btn" style="background-color: #2ecc71;">Export to CSV</button>
+
+                    <a href="table_selector.html" target="_blank" class="manual-order-link"
+                        style="margin-left: auto; align-self: flex-end;">
+                        ➕ Place New Order Manually
+                    </a>
+                </div>
+
+                <div class="control-group summary-actions">
+                    <p id="daily-summary">Loading summary...</p>
+                </div>
+            </div>
+
+            <div class="table-wrapper">
+                <table id="orders-table">
+                    <thead>
+                        <tr>
+                            <th>Table</th>
+                            <th>Time</th>
+                            <th>Items</th>
+                            <th>Net Total</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="orders-list">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <hr>
+
+        <section class="data-section">
+            <h2>🍴 Menu Management</h2>
+
+            <div class="control-panel">
+                <h2>Add New Menu Item</h2>
+                <form id="new-item-form" style="display: flex; flex-direction: column;">
+                    <div class="control-group filter-group-row" style="padding-top: 0;">
+                        <div class="control-item" style="flex-basis: 30%;">
+                            <label for="new-item-name">Name:</label>
+                            <input type="text" id="new-item-name" placeholder="Item Name" required>
+                        </div>
+                        <div class="control-item" style="flex-basis: 20%;">
+                            <label for="new-item-category">Category:</label>
+                            <input type="text" id="new-item-category" placeholder="Category" required>
+                        </div>
+                        <div class="control-item" style="flex-basis: 15%;">
+                            <label for="new-item-price">Price (Rs.):</label>
+                            <input type="number" id="new-item-price" placeholder="Price" step="0.01" required>
+                        </div>
+
+                        <div class="control-item" style="flex-basis: 15%; align-self: flex-end;">
+                            <label>&nbsp;</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="new-item-available" checked>
+                                <label for="new-item-available">Available</label>
+                            </div>
+                        </div>
+
+                        <div class="control-item" style="flex-basis: 15%; align-self: flex-end;">
+                            <label>&nbsp;</label>
+                            <div class="checkbox-group">
+                                <input type="checkbox" id="new-item-special">
+                                <label for="new-item-special">Special</label>
+                            </div>
+                        </div>
+                        <button type="submit" style="flex-basis: 10%;">Add Item</button>
+                    </div>
+                </form>
+                <p id="menu-management-message"></p>
+            </div>
+
+            <div class="table-wrapper">
+                <table id="menu-management-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Category</th>
+                            <th>Price</th>
+                            <th>Available</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="menu-list">
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+
+    <div id="edit-menu-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeEditModal()">&times;</span>
+            <h2>Edit Menu Item</h2>
+
+            <input type="hidden" id="edit-item-id">
+
+            <div class="modal-group">
+                <label for="edit-item-name">Name:</label>
+                <input type="text" id="edit-item-name">
+            </div>
+
+            <div class="modal-group">
+                <label for="edit-item-category">Category:</label>
+                <input type="text" id="edit-item-category">
+            </div>
+
+            <div class="modal-group">
+                <label for="edit-item-price">Price (Rs.):</label>
+                <input type="number" id="edit-item-price" step="0.01">
+            </div>
+
+            <div class="modal-group">
+                <label>Available:</label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="edit-item-available">
+                    <label for="edit-item-available">Item is currently available</label>
+                </div>
+            </div>
+
+            <div class="modal-group">
+                <label>Today's Special:</label>
+                <div class="checkbox-group">
+                    <input type="checkbox" id="edit-item-special">
+                    <label for="edit-item-special">Mark as Today's Special</label>
+                </div>
+            </div>
+            <button onclick="processEdit()" style="background-color: #27ae60; margin-top: 15px;">Save Changes</button>
+        </div>
+    </div>
+
+    <div id="payment-modal" class="modal">
+        <div class="modal-content">
+            <span class="close-button" onclick="closeModal()">&times;</span>
+            <h2 id="modal-title">Complete Payment</h2>
+
+            <input type="hidden" id="modal-order-id">
+            <input type="hidden" id="modal-order-total-due">
+
+            <p style="font-size: 1.5em; font-weight: bold; margin: 15px 0;">
+                Total Due: <span id="modal-total-amount" class="text-red-500" style="color: #e74c3c;">Rs. 0.00</span>
+            </p>
+
+            <h3>Payment Method</h3>
+            <div class="payment-options">
+                <button class="pay-cash" onclick="handlePaymentSelection('cash')">Cash Only</button>
+                <button class="pay-online" onclick="handlePaymentSelection('online')">Online Only</button>
+                <button class="pay-mixed" onclick="handlePaymentSelection('both')">Mixed</button>
+            </div>
+
+            <div id="both-payment-inputs" class="mixed-payment-section" style="display: none;">
+                <label for="input-cash-amount">Cash Paid (Rs.):</label>
+                <input type="number" id="input-cash-amount" step="0.01" value="" placeholder="0.00"
+                    oninput="calculateRemainingOnline()">
+
+                <label for="input-online-amount">Online/Card Paid (Rs.):</label>
+                <input type="number" id="input-online-amount" step="0.01" disabled>
+
+                <button class="confirm-split" onclick="processMixedPayment()"
+                    style="background-color: #2c3e50; margin-top: 15px; width: 100%;">Confirm Mixed Payment</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="reduce-order-modal" class="modal">
+        <div class="modal-content large-modal">
+            <span class="close-button" onclick="closeReduceModal()">&times;</span>
+            <h2 id="reduce-modal-title">Modify Order Items / Cancel Items</h2>
+
+            <input type="hidden" id="reduce-modal-order-id">
+
+            <p style="color: #e74c3c; font-weight: bold; margin-bottom: 15px;">
+                Adjust the **New Qty** (Min 0, Max Original Qty). Setting to **0 removes the item**.
+            </p>
+
+            <div class="reduce-item-row" style="font-weight: bold; border-bottom: 2px solid #ccc;">
+                <span class="reduce-item-name">Item Name</span>
+                <span class="reduce-item-qty">Original Qty</span>
+                <div class="reduce-item-controls">
+                    <span style="width: 60px; text-align: center;">New Qty</span>
+                    <span style="width: 45%; text-align: right;">New Item Total</span>
+                </div>
+            </div>
+
+            <div id="reduce-modal-item-list">
+            </div>
+
+            <div style="margin-top: 15px;">
+                <p style="font-size: 1.1em; font-weight: bold;">
+                    Original Bill Total: <span id="reduce-modal-current-total" style="color: #95a5a6;">Rs. 0.00</span>
+                </p>
+                <p style="font-size: 1.5em; font-weight: bold;">
+                    New Final Total: <span id="reduce-modal-new-total" style="color: #2ecc71;">Rs. 0.00</span>
+                </p>
+            </div>
+
+
+            <div class="reduce-modal-footer">
+                <div id="reduce-modal-delete-container">
+                </div>
+
+                <div>
+                    <button onclick="closeReduceModal()" class="cancel-btn">
+                        Close
+                    </button>
+                    <button onclick="processOrderReduction()" class="confirm-reduction-btn">
+                        Confirm Modification & Update Bill
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="admin.js"></script>
+</body>
+
+</html>

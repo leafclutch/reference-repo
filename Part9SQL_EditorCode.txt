@@ -1,0 +1,10 @@
+-- 1. Add payment_details to orders table
+ALTER TABLE public.orders 
+ADD COLUMN IF NOT EXISTS payment_details TEXT;
+
+-- 2. Add customer_phone to orders table (if not already there)
+ALTER TABLE public.orders 
+ADD COLUMN IF NOT EXISTS customer_phone TEXT;
+
+-- 3. Force Supabase to recognize these new columns immediately
+NOTIFY pgrst, 'reload schema';

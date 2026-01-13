@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aaradhya Restaurant - Credit Ledger</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --purple: #8e44ad;
+            --green: #27ae60;
+            --red: #e74c3c;
+            --orange: #f39c12;
+            --gray: #7f8c8d;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding-bottom: 50px;
+        }
+
+        .header {
+            background: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 0 15px;
+        }
+
+        .registration-box {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            border: 2px dashed var(--purple);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .reg-inputs {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .reg-inputs input {
+            flex: 1;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        .btn-reg {
+            background: var(--purple);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .search-bar {
+            width: 100%;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            font-size: 16px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+        }
+
+        .customer-card {
+            background: white;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            border: 1px solid #eee;
+        }
+
+        .card-main {
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 6px solid var(--purple);
+        }
+
+        .total-due {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--red);
+            display: block;
+            text-align: right;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+
+        .btn-settle {
+            border: none;
+            padding: 8px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            color: white;
+        }
+
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 25px;
+            border-radius: 15px;
+            width: 90%;
+            max-width: 500px;
+        }
+
+        /* History Table Styles */
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        .history-table th {
+            text-align: left;
+            background: #f8f9fa;
+            padding: 10px;
+            border-bottom: 2px solid #eee;
+            font-size: 13px;
+        }
+
+        .history-table td {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            font-size: 13px;
+            vertical-align: top;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="header">
+        <h1>📖 Credit Ledger</h1>
+        <a href="dashboard.html" style="text-decoration:none; color:var(--purple); font-weight:bold;">← Dashboard</a>
+    </div>
+
+    <div class="container">
+        <div class="registration-box">
+            <h2 style="margin:0; color:var(--purple);">✨ Open New Credit Account</h2>
+            <p style="margin:5px 0; color:var(--gray); font-size:14px;">Registration is required before using credit
+                service.</p>
+            <div class="reg-inputs">
+                <input type="text" id="regName" placeholder="Customer Full Name">
+                <input type="number" id="regPhone" placeholder="Mobile Number">
+                <button class="btn-reg" onclick="createNewAccount()">Open Account</button>
+            </div>
+        </div>
+
+        <input type="text" id="searchInput" class="search-bar" placeholder="Search registered customers..."
+            onkeyup="filterLedger()">
+        <div id="ledgerList">
+            <p style="text-align:center;">Loading accounts...</p>
+        </div>
+    </div>
+
+    <div id="paymentModal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="modalTitle" style="font-weight:bold; font-size:1.2rem; margin-bottom:10px;">Settlement</div>
+            <p id="modalBalance" style="color:var(--red); font-weight:bold;"></p>
+
+            <input type="number" id="modalPayAmount"
+                style="width:100%; padding:12px; margin:10px 0; box-sizing:border-box; border:1px solid #ddd; border-radius:8px;"
+                placeholder="Enter Amount">
+
+            <div style="display:flex; gap:10px; margin-top:15px;">
+                <button onclick="closeModal()"
+                    style="flex:1; padding:12px; border:none; border-radius:8px; cursor:pointer; background:#eee;">
+                    Cancel
+                </button>
+                <button onclick="directSettle()"
+                    style="flex:1; padding:12px; border:none; border-radius:8px; cursor:pointer; background:var(--green); color:white; font-weight:bold;">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyModal" class="modal-overlay">
+        <div class="modal-content" style="max-width: 650px; width: 95%;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+                <h2 id="historyTitle" style="margin:0; color:var(--purple);">Account History</h2>
+                <button onclick="closeHistory()"
+                    style="background:none; border:none; font-size:28px; cursor:pointer; color:var(--gray);">&times;</button>
+            </div>
+            <div id="historyContent" style="max-height: 450px; overflow-y: auto;">
+                <p style="text-align:center;">Loading history...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const supabaseUrl = 'https://qmixdgpebjlotrnlumer.supabase.co';
+        const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFtaXhkZ3BlYmpsb3Rybmx1bWVyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc2MzA1MjEsImV4cCI6MjA4MzIwNjUyMX0.5Ytfwwh1mi6TYH5kwpcFQfrZLHSsKWmLieVgCd5b1cI';
+        const sb = window.supabase.createClient(supabaseUrl, supabaseKey);
+
+        let allData = [];
+        let currentSettle = null;
+
+        async function createNewAccount() {
+            const name = document.getElementById('regName').value.trim();
+            const phone = document.getElementById('regPhone').value.trim();
+            if (!name || phone.length < 10) { alert("Please provide full name and valid 10-digit phone."); return; }
+            const { data: existing } = await sb.from('customers').select('phone_number').eq('phone_number', phone).maybeSingle();
+            if (existing) { alert("Account already exists!"); return; }
+            const { error } = await sb.from('customers').insert([{ phone_number: phone, full_name: name, total_due: 0 }]);
+            if (!error) { alert("Account Registered!"); document.getElementById('regName').value = ''; document.getElementById('regPhone').value = ''; loadData(); }
+        }
+
+        async function loadData() {
+            const { data: customers } = await sb.from('customers').select('*').order('full_name');
+            allData = customers || [];
+            renderLedger(allData);
+        }
+
+        function renderLedger(data) {
+            const list = document.getElementById('ledgerList');
+            list.innerHTML = data.map(c => `
+            <div class="customer-card">
+                <div class="card-main">
+                    <div class="customer-info">
+                        <h3>${c.full_name}</h3>
+                        <p>📞 ${c.phone_number}</p>
+                        <button onclick="viewHistory('${c.phone_number}', '${c.full_name}')" 
+                                style="background:none; border:none; color:var(--purple); text-decoration:underline; cursor:pointer; padding:0; font-size:14px; font-weight:bold;">
+                                View Detailed History
+                        </button>
+                    </div>
+                    <div class="balance-box">
+                        <span class="total-due">Rs. ${parseFloat(c.total_due).toFixed(2)}</span>
+                        <div class="action-btns">
+                            <button class="btn-settle" style="background:var(--green);" onclick="openModal('${c.phone_number}', '${c.full_name}', ${c.total_due}, true)">Full Pay</button>
+                            <button class="btn-settle" style="background:var(--orange);" onclick="openModal('${c.phone_number}', '${c.full_name}', ${c.total_due}, false)">Partial</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+        }
+
+        // --- HISTORY LOGIC ---
+        async function viewHistory(phone, name) {
+            document.getElementById('historyTitle').innerText = `${name}'s History`;
+            document.getElementById('historyModal').style.display = 'flex';
+            const content = document.getElementById('historyContent');
+            content.innerHTML = '<p style="text-align:center;">Fetching transaction details...</p>';
+
+            const { data: orders, error } = await sb.from('orders')
+                .select('*')
+                .eq('customer_phone', phone)
+                .order('created_at', { ascending: false });
+
+            if (error || !orders || orders.length === 0) {
+                content.innerHTML = '<p style="text-align:center; padding:20px;">No transaction records found for this account.</p>';
+                return;
+            }
+
+            let tableHTML = `
+                <table class="history-table">
+                    <thead>
+                        <tr>
+                            <th>Date & Time</th>
+                            <th>Details / Items</th>
+                            <th style="text-align:right;">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+            `;
+
+            orders.forEach(o => {
+                const dateObj = new Date(o.created_at);
+                const dateStr = dateObj.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+                const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                const isPayment = (o.table_number === 'LEDGER');
+                const itemsStr = o.order_items.map(i => `${i.item} (x${i.qty})`).join('<br>');
+                const rowColor = isPayment ? 'color: var(--green);' : 'color: var(--red);';
+                const sign = isPayment ? '-' : '+';
+
+                tableHTML += `
+                    <tr>
+                        <td><strong>${dateStr}</strong><br><small style="color:var(--gray)">${timeStr}</small></td>
+                        <td>
+                            <div style="font-weight:bold; margin-bottom:3px;">${isPayment ? '💰 PAYMENT RECEIVED' : '🍽️ ORDER ADDED'}</div>
+                            <div style="color:#555; font-size:12px; line-height:1.4;">${itemsStr}</div>
+                        </td>
+                        <td style="text-align:right; font-weight:bold; ${rowColor}">
+                            ${sign} Rs. ${o.total_amount.toFixed(2)}
+                        </td>
+                    </tr>
+                `;
+            });
+
+            tableHTML += `</tbody></table>`;
+            content.innerHTML = tableHTML;
+        }
+
+        function closeHistory() { document.getElementById('historyModal').style.display = 'none'; }
+
+        // --- PAYMENT LOGIC ---
+        function openModal(phone, name, balance, isFull) {
+            currentSettle = { phone, name, balance, isFull };
+            document.getElementById('modalTitle').innerText = name;
+            document.getElementById('modalBalance').innerText = `Due: Rs. ${balance.toFixed(2)}`;
+            const input = document.getElementById('modalPayAmount');
+            input.value = isFull ? balance : "";
+            input.readOnly = isFull;
+            document.getElementById('paymentModal').style.display = 'flex';
+        }
+
+        function closeModal() { document.getElementById('paymentModal').style.display = 'none'; }
+
+        async function directSettle() {
+            const amountInput = document.getElementById('modalPayAmount');
+            const amount = parseFloat(amountInput.value);
+
+            if (!amountInput.value || isNaN(amount) || amount <= 0) { alert("❌ Error: Enter a valid amount."); return; }
+            if (amount > currentSettle.balance) { alert(`⚠️ WRONG PAYMENT: Max allowed is Rs. ${currentSettle.balance.toFixed(2)}`); return; }
+
+            const method = "cash";
+
+            try {
+                const remaining = currentSettle.balance - amount;
+                const { error: updateError } = await sb.from('customers').update({ total_due: remaining }).eq('phone_number', currentSettle.phone);
+                if (updateError) throw updateError;
+
+                await sb.from('orders').insert([{
+                    table_number: 'LEDGER',
+                    order_items: [{ item: `Ledger Payment: ${currentSettle.name}`, qty: 1, price: amount }],
+                    total_amount: amount,
+                    status: 'paid',
+                    payment_method: method,
+                    customer_phone: currentSettle.phone
+                }]);
+
+                alert("✅ Payment recorded successfully.");
+                closeModal();
+                loadData();
+            } catch (err) {
+                console.error(err);
+                alert("❌ Database error.");
+            }
+        }
+
+        window.filterLedger = function () {
+            const term = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = allData.filter(c => c.full_name.toLowerCase().includes(term) || c.phone_number.includes(term));
+            renderLedger(filtered);
+        }
+
+        document.addEventListener('DOMContentLoaded', loadData);
+    </script>
+</body>
+
+</html>

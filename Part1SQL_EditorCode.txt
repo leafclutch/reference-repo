@@ -1,0 +1,60 @@
+*****Part 1: Table Definitions****** copy below codes ******
+
+-- 1. PROFILES (Admin & Staff Access)
+CREATE TABLE public.profiles (
+    id uuid REFERENCES auth.users ON DELETE CASCADE PRIMARY KEY,
+    role text DEFAULT 'staff' CHECK (role IN ('admin', 'staff')),
+    full_name text
+);
+
+-- 2. MENUS (Restaurant Menu)
+CREATE TABLE public.menus (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    item_name text NOT NULL UNIQUE,
+    category text NOT NULL,
+    price numeric NOT NULL, -- Stored in Rupees
+    description text,
+    is_available boolean DEFAULT true,
+    is_special boolean DEFAULT false,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+-- 3. CUSTOMERS (For the Credit/Ledger System)
+CREATE TABLE public.customers (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    full_name text NOT NULL,
+    phone_number text UNIQUE NOT NULL, -- Used as Login ID for Ledger
+    address text,
+    total_credit_limit numeric DEFAULT 5000, -- Optional safety limit
+    created_at timestamp with time zone DEFAULT now()
+);
+
+-- 4. ORDERS (Main Ordering & Payment Table)
+CREATE TABLE public.orders (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    table_number text NOT NULL,
+    customer_id uuid REFERENCES public.customers(id), -- Null for walk-ins, filled for Credit users
+    order_items jsonb NOT NULL, 
+    total_amount numeric NOT NULL DEFAULT 0,
+    discount_amount numeric DEFAULT 0,
+    due_amount numeric DEFAULT 0, -- If > 0, it shows in the Ledger
+    status text DEFAULT 'pending' CHECK (status IN ('pending', 'preparing', 'served', 'paid', 'cancelled')),
+    payment_method text CHECK (payment_method IN ('cash', 'online', 'credit', 'mixed')),
+    created_at timestamp with time zone DEFAULT now(),
+    updated_at timestamp with time zone DEFAULT now()
+);
+
+-- 5. INVENTORY (Stock & Supplier Management)
+CREATE TABLE public.inventory (
+    id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+    item_name text NOT NULL,
+    supplier_name text,
+    supplier_phone text,
+    quantity_purchased numeric NOT NULL,
+    unit text, -- e.g., kg, Ltr, Packet
+    cost_per_unit numeric NOT NULL,
+    total_cost numeric NOT NULL,
+    amount_paid_to_supplier numeric DEFAULT 0,
+    purchase_date date DEFAULT CURRENT_DATE,
+    payment_status text DEFAULT 'pending' CHECK (payment_status IN ('pending', 'partially_paid', 'paid'))
+);

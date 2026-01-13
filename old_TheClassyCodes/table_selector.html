@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Select Table for Manual Order</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Base button styles for all table links */
+        .table-btn {
+            display: block;
+            width: 100%;
+            padding: 10px 15px;
+            background-color: #2c3e50;
+            /* Primary button color */
+            color: white;
+            font-weight: bold;
+            text-align: center;
+            border-radius: 6px;
+            transition: background-color 0.2s, transform 0.1s;
+            text-decoration: none;
+            /* Remove underline from links */
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .table-btn:hover {
+            background-color: #34495e;
+            transform: translateY(-1px);
+        }
+
+        .category-group {
+            margin-bottom: 25px;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+
+        .category-title {
+            font-size: 1.1em;
+            font-weight: 700;
+            color: #34495e;
+            margin-bottom: 10px;
+            border-bottom: 2px solid #ccc;
+            padding-bottom: 5px;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+        }
+
+        /* Custom style for the input field button */
+        #flexible-order-btn {
+            background-color: #e67e22;
+            /* Orange color for distinction */
+        }
+
+        #flexible-order-btn:hover {
+            background-color: #d35400;
+        }
+    </style>
+</head>
+
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+
+    <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-2xl">
+        <h2 class="text-3xl font-extrabold text-gray-800 mb-6 text-center border-b pb-3">
+            Manual Order Entry
+        </h2>
+        <p class="text-gray-600 mb-6 text-center">
+            Click a preset table number or use the flexible input below.
+        </p>
+
+        <div class="space-y-4">
+
+            <div class="category-group">
+                <div class="category-title">A Tables</div>
+                <div class="grid-container">
+                    <a href="https://the-classy.pages.dev/?table=a1" target="_blank" class="table-btn">A1</a>
+                    <a href="https://the-classy.pages.dev/?table=a2" target="_blank" class="table-btn">A2</a>
+                    <a href="https://the-classy.pages.dev/?table=a3" target="_blank" class="table-btn">A3</a>
+                    <a href="https://the-classy.pages.dev/?table=a4" target="_blank" class="table-btn">A4</a>
+                </div>
+            </div>
+
+            <div class="category-group">
+                <div class="category-title">B Tables</div>
+                <div class="grid-container">
+                    <a href="https://the-classy.pages.dev/?table=b1" target="_blank" class="table-btn">B1</a>
+                    <a href="https://the-classy.pages.dev/?table=b2" target="_blank" class="table-btn">B2</a>
+                    <a href="https://the-classy.pages.dev/?table=b3" target="_blank" class="table-btn">B3</a>
+                    <a href="https://the-classy.pages.dev/?table=b4" target="_blank" class="table-btn">B4</a>
+                    <a href="https://the-classy.pages.dev/?table=b5" target="_blank" class="table-btn">B5</a>
+                    <a href="https://the-classy.pages.dev/?table=b6" target="_blank" class="table-btn">B6</a>
+                </div>
+            </div>
+
+            <div class="category-group">
+                <div class="category-title">C Tables</div>
+                <div class="grid-container">
+                    <a href="https://the-classy.pages.dev/?table=c1" target="_blank" class="table-btn">C1</a>
+                    <a href="https://the-classy.pages.dev/?table=c2" target="_blank" class="table-btn">C2</a>
+                    <a href="https://the-classy.pages.dev/?table=c3" target="_blank" class="table-btn">C3</a>
+                    <a href="https://the-classy.pages.dev/?table=c4" target="_blank" class="table-btn">C4</a>
+                </div>
+            </div>
+
+            <div class="category-group">
+                <div class="category-title">D Tables</div>
+                <div class="grid-container">
+                    <a href="https://the-classy.pages.dev/?table=d1" target="_blank" class="table-btn">D1</a>
+                    <a href="https://the-classy.pages.dev/?table=d2" target="_blank" class="table-btn">D2</a>
+                    <a href="https://the-classy.pages.dev/?table=d3" target="_blank" class="table-btn">D3</a>
+                    <a href="https://the-classy.pages.dev/?table=d4" target="_blank" class="table-btn">D4</a>
+                    <a href="https://the-classy.pages.dev/?table=d5" target="_blank" class="table-btn">D5</a>
+                    <a href="https://the-classy.pages.dev/?table=d6" target="_blank" class="table-btn">D6</a>
+                </div>
+            </div>
+
+
+        </div>
+
+        <div class="category-group mt-6 border-2 border-green-500 bg-green-50">
+            <div class="category-title text-green-700">Flexible Table Entry (e.g., E1, Z9, Counter, Takeout)</div>
+
+            <form id="flexible-order-form" class="flex space-x-3 items-end">
+                <div class="flex-grow">
+                    <label for="flexible-table-id" class="block text-left text-sm font-medium text-gray-700 mb-1">
+                        Enter Table Number
+                    </label>
+                    <input type="text" id="flexible-table-id" name="flexible-table-id" placeholder="E1, Z9, or Counter"
+                        required
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-green-500 focus:border-green-500 text-lg uppercase">
+                </div>
+
+                <button type="submit" id="flexible-order-btn" class="table-btn py-2 px-4 w-40">
+                    Go to Menu
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('flexible-order-form').addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            let tableInput = document.getElementById('flexible-table-id').value.trim();
+
+            if (tableInput) {
+                // CRITICAL CHANGE: Convert the user's input (e.g., "E1") to lowercase (e.g., "e1") 
+                // before appending it to the URL.
+                const lowercaseTable = tableInput.toLowerCase();
+
+                // Redirects to the specific menu URL
+                window.location.href = `https://the-classy.pages.dev/?table=${encodeURIComponent(lowercaseTable)}`;
+            } else {
+                alert('Please enter a Table ID.');
+            }
+        });
+    </script>
+
+</body>
+
+</html>

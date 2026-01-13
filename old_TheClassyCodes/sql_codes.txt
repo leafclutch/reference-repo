@@ -1,0 +1,748 @@
+-- 1. Create the Profiles table for RLS roles
+CREATE TABLE public.profiles (
+    id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+    role text NOT NULL DEFAULT 'customer' CHECK (role IN ('admin', 'customer'))
+);
+
+-- 2. Create the Menus table
+CREATE TABLE public.menus (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    category text NOT NULL,
+    item_name text NOT NULL UNIQUE,
+    price numeric(10, 2) NOT NULL,
+    description text,
+    is_available boolean NOT NULL DEFAULT TRUE,
+    created_at timestamp with time zone DEFAULT now()
+);
+
+-- 3. Create the Orders table
+CREATE TABLE public.orders (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    table_number integer NOT NULL,
+    order_items jsonb NOT NULL,
+    total_amount numeric(10, 2) NOT NULL,
+    status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'preparing', 'served')),
+    created_at timestamp with time zone DEFAULT now()
+);
+
+
+--
+-- Assign the 'admin' role to the manager's user ID
+INSERT INTO public.profiles (id, role)
+VALUES ('a2c47bda-244c-4b53-b12a-02a4711061fc', 'admin')
+ON CONFLICT (id) DO UPDATE SET role = 'admin';
+
+--
+-- Enable RLS for menus
+ALTER TABLE public.menus ENABLE ROW LEVEL SECURITY;
+
+-- 1. Anonymous Read Policy (Customers can see available menu items)
+CREATE POLICY "Customers can view available menu"
+ON public.menus FOR SELECT TO anon
+USING (is_available = TRUE);
+
+-- 2. Admin Write Policy (Admins can manage the menu)
+CREATE POLICY "Admins can manage menu items"
+ON public.menus FOR ALL TO authenticated
+USING (
+  (SELECT role FROM public.profiles WHERE id = auth.uid()) = 'admin'
+)
+WITH CHECK (
+  (SELECT role FROM public.profiles WHERE id = auth.uid()) = 'admin'
+);
+
+--
+-- Enable RLS for orders
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+
+-- 1. Anonymous Insert Policy (Customers can place orders)
+CREATE POLICY "Customers can insert new orders"
+ON public.orders FOR INSERT TO anon
+WITH CHECK (
+  true -- Allow all anonymous inserts
+);
+
+-- 2. Admin Management Policy (Admins can view and update orders)
+CREATE POLICY "Admins can manage and view all orders"
+ON public.orders FOR ALL TO authenticated
+USING (
+  (SELECT role FROM public.profiles WHERE id = auth.uid()) = 'admin'
+)
+WITH CHECK (
+  (SELECT role FROM public.profiles WHERE id = auth.uid()) = 'admin'
+);
+
+--
+-- Function to securely calculate total and insert the order
+CREATE OR REPLACE FUNCTION place_order(
+    table_num integer,
+    items_to_order jsonb
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER -- Runs with higher privileges, but only when called securely.
+AS $$
+DECLARE
+    final_total numeric(10, 2) := 0;
+    validated_items jsonb := '[]'::jsonb;
+    item_record record;
+    item_id text;
+    item_qty integer;
+    db_item record;
+BEGIN
+    -- Loop through each item provided by the customer
+    FOR item_record IN 
+        SELECT * FROM jsonb_array_elements(items_to_order) AS item_data
+    LOOP
+        item_id := item_record->>'id'; -- We assume the frontend passes the item's UUID/ID
+        item_qty := (item_record->>'qty')::integer;
+        
+        -- Get the current price and name securely from the menus table
+        SELECT item_name, price INTO db_item FROM public.menus WHERE id::text = item_id AND is_available = TRUE;
+
+        -- Check if the item exists and is available
+        IF db_item.item_name IS NOT NULL THEN
+            -- Calculate cost for this item
+            final_total := final_total + (db_item.price * item_qty);
+
+            -- Build the validated order_items JSON (using secure DB prices/names)
+            validated_items := validated_items || jsonb_build_object(
+                'item', db_item.item_name,
+                'qty', item_qty,
+                'price', db_item.price -- Use the DB price
+            );
+        ELSE
+            -- Optionally, raise an error or just skip unavailable items
+            RAISE WARNING 'Item ID % not found or unavailable, skipping.', item_id;
+        END IF;
+    END LOOP;
+
+    -- Insert the validated, server-calculated order
+    INSERT INTO public.orders (table_number, order_items, total_amount)
+    VALUES (table_num, validated_items, final_total)
+    RETURNING id INTO item_id;
+
+    RETURN item_id;
+END;
+$$;
+
+--
+SELECT item_name, price, is_available FROM public.menus;
+
+--
+-- Drop the old function to replace it with the corrected version
+DROP FUNCTION IF EXISTS place_order(integer, jsonb);
+
+-- Corrected Function to securely calculate total and insert the order
+CREATE OR REPLACE FUNCTION place_order(
+    table_num integer,
+    items_to_order jsonb -- The input JSON array, e.g., [{"id": "UUID", "qty": 2}]
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    final_total numeric(10, 2) := 0;
+    validated_items jsonb := '[]'::jsonb;
+    item_data jsonb;
+    item_id uuid; -- Now expecting a UUID type for lookup
+    item_qty integer;
+    db_item record;
+    new_order_id uuid;
+BEGIN
+    -- Loop through each element (item) in the input JSON array
+    FOR item_data IN 
+        SELECT * FROM jsonb_array_elements(items_to_order)
+    LOOP
+        -- Extract the 'id' (UUID string) and 'qty' (integer string) keys explicitly
+        item_id := (item_data->>'id')::uuid; -- Extract key 'id' as text, then cast to uuid
+        item_qty := (item_data->>'qty')::integer;
+        
+        -- Get the current price and name securely from the menus table
+        SELECT item_name, price INTO db_item FROM public.menus WHERE id = item_id AND is_available = TRUE;
+
+        -- Check if the item exists and is available
+        IF db_item.item_name IS NOT NULL THEN
+            -- Calculate cost for this item
+            final_total := final_total + (db_item.price * item_qty);
+
+            -- Build the validated order_items JSON (using secure DB prices/names)
+            validated_items := validated_items || jsonb_build_object(
+                'item', db_item.item_name,
+                'qty', item_qty,
+                'price', db_item.price
+            );
+        ELSE
+            -- Skip unavailable or non-existent items
+            RAISE WARNING 'Item ID % not found or unavailable, skipping.', item_id;
+        END IF;
+    END LOOP;
+    
+    -- Ensure the order is not empty after validation
+    IF jsonb_array_length(validated_items) = 0 THEN
+        RAISE EXCEPTION 'Order contains no valid or available items.';
+    END IF;
+
+    -- Insert the validated, server-calculated order
+    INSERT INTO public.orders (table_number, order_items, total_amount)
+    VALUES (table_num, validated_items, final_total)
+    RETURNING id INTO new_order_id;
+
+    RETURN new_order_id;
+END;
+$$;
+
+--
+
+ALTER TABLE orders
+ADD COLUMN cash_amount NUMERIC(10, 2) DEFAULT 0.00,
+ADD COLUMN online_amount NUMERIC(10, 2) DEFAULT 0.00;
+--
+INSERT INTO public.profiles (id, role, created_at)
+VALUES (
+    'a2c47bda-244c-4b53-b12a-02a4711061fc', -- Replace this with the User ID you copied in Step 1
+    'admin',
+    NOW()
+);
+--
+-- 1. Add the 'is_special' column to the 'menus' table
+ALTER TABLE menus
+ADD COLUMN is_special BOOLEAN DEFAULT FALSE;
+
+-- Optional: Add a comment describing the new column
+COMMENT ON COLUMN menus.is_special IS 'Flag to mark an item as a Today''s Special.';
+--
+-- 2. Add columns to the 'orders' table for enhanced payment and due tracking
+
+ALTER TABLE orders
+    -- Discount Fields
+    ADD COLUMN discount_percentage REAL DEFAULT 0,
+    ADD COLUMN discount_amount REAL DEFAULT 0,
+    
+    -- Due/Credit Fields
+    ADD COLUMN due_amount REAL DEFAULT 0,
+    
+    -- Customer Fields (for tracking dues)
+    ADD COLUMN customer_name TEXT,
+    ADD COLUMN customer_mobile TEXT;
+
+-- Optional: Add comments
+COMMENT ON COLUMN orders.discount_percentage IS 'Discount applied as a percentage.';
+COMMENT ON COLUMN orders.discount_amount IS 'Discount applied as a fixed amount.';
+COMMENT ON COLUMN orders.due_amount IS 'Remaining balance owed by the customer.';
+COMMENT ON COLUMN orders.customer_name IS 'Name of the customer (only stored if balance is due).';
+COMMENT ON COLUMN orders.customer_mobile IS 'Mobile number of the customer (only stored if balance is due).';
+
+--
+-- 3. Create the 'customer_credits' table for managing store credit balances
+
+CREATE TABLE customer_credits (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
+    
+    -- Customer identification (using name and optional mobile)
+    customer_name TEXT NOT NULL,
+    mobile TEXT,
+    
+    -- Current balance owed TO the customer
+    current_balance REAL NOT NULL DEFAULT 0 CHECK (current_balance >= 0)
+);
+
+-- Ensure customer name is unique to prevent duplicate credit accounts
+CREATE UNIQUE INDEX unique_customer_name_idx ON customer_credits (customer_name);
+
+-- Optional: Add RLS policy to allow read/write only to authenticated admin users
+-- (You must ensure RLS is ENABLED on this new table)
+CREATE POLICY "Admin can perform all operations on customer_credits" 
+ON customer_credits 
+FOR ALL 
+TO authenticated 
+USING ( ( SELECT "auth"."uid"() IN ( SELECT "id" FROM "public"."profiles" WHERE ("role" = 'admin') ) ) )
+WITH CHECK ( ( SELECT "auth"."uid"() IN ( SELECT "id" FROM "public"."profiles" WHERE ("role" = 'admin') ) ) );
+
+--
+-- 1. DROP the old check constraint (if it exists)
+ALTER TABLE orders
+DROP CONSTRAINT IF EXISTS orders_status_check;
+
+-- 2. ADD the new check constraint with all required statuses
+ALTER TABLE orders
+ADD CONSTRAINT orders_status_check
+CHECK (status IN ('pending', 'preparing', 'served', 'paid', 'cancelled', 'partially_paid'));
+
+-- 3. (Optional but important) Set RLS Policy to allow INSERT/UPDATE on 'customer_credits'
+-- Check the RLS policy on 'customer_credits' to ensure the admin can INSERT/UPDATE. 
+-- Make sure the RLS policy from the previous step is active and correctly configured. 
+-- (You may need to explicitly enable RLS on the new 'customer_credits' table first.)
+
+----
+-- 1. DROP the old function to replace it with the new version
+-- This new version handles merging orders for open tabs, and incorporates discounts.
+DROP FUNCTION IF EXISTS place_order(integer, jsonb);
+
+-- 2. Create the enhanced place_order function
+CREATE OR REPLACE FUNCTION place_order(
+    table_num integer,
+    items_to_order jsonb, -- The input JSON array, e.g., [{"id": "UUID", "qty": 2}]
+    discount_percent REAL DEFAULT 0,
+    discount_fixed REAL DEFAULT 0
+)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    -- Variables for processing new items
+    new_items_subtotal numeric(10, 2) := 0;
+    validated_new_items jsonb := '[]'::jsonb;
+    item_data jsonb;
+    item_id uuid;
+    item_qty integer;
+    db_item record;
+    
+    -- Variables for managing the existing tab
+    open_order_id uuid;
+    existing_items jsonb;
+    current_total numeric(10, 2);
+    
+    -- Final calculation variables
+    final_gross_total numeric(10, 2);
+    final_discount_amount numeric(10, 2);
+    final_net_total numeric(10, 2);
+    
+BEGIN
+    -- --------------------------------------------------------
+    -- STEP 1: Process and Validate New Items
+    -- --------------------------------------------------------
+    
+    -- Loop through each element (item) in the input JSON array
+    FOR item_data IN 
+        SELECT * FROM jsonb_array_elements(items_to_order)
+    LOOP
+        item_id := (item_data->>'id')::uuid;
+        item_qty := (item_data->>'qty')::integer;
+        
+        -- Get the current price and name securely from the menus table
+        SELECT item_name, price INTO db_item FROM public.menus WHERE id = item_id AND is_available = TRUE;
+
+        -- Check if the item exists and is available
+        IF db_item.item_name IS NOT NULL THEN
+            -- Calculate cost for this item
+            new_items_subtotal := new_items_subtotal + (db_item.price * item_qty);
+
+            -- Build the validated order_items JSON (using secure DB prices/names)
+            validated_new_items := validated_new_items || jsonb_build_object(
+                'item', db_item.item_name,
+                'qty', item_qty,
+                'price', db_item.price
+            );
+        ELSE
+            RAISE WARNING 'Item ID % not found or unavailable, skipping.', item_id;
+        END IF;
+    END LOOP;
+    
+    -- If no valid new items were added, we stop here.
+    IF jsonb_array_length(validated_new_items) = 0 THEN
+        RAISE EXCEPTION 'Order contains no valid or available items to add.';
+    END IF;
+
+    -- --------------------------------------------------------
+    -- STEP 2: Check for Existing Open Tab
+    -- --------------------------------------------------------
+
+    -- Find the *oldest* order that is not yet Paid or Cancelled
+    SELECT id, order_items, total_amount INTO open_order_id, existing_items, current_total
+    FROM public.orders 
+    WHERE table_number = table_num 
+      AND status NOT IN ('paid', 'cancelled')
+    ORDER BY created_at ASC
+    LIMIT 1;
+
+    -- --------------------------------------------------------
+    -- STEP 3: Calculate Final Totals
+    -- --------------------------------------------------------
+    
+    -- Calculate gross total (old total + new items subtotal)
+    final_gross_total := COALESCE(current_total, 0) + new_items_subtotal;
+    
+    -- Apply discount calculation (using the newly supplied parameters)
+    -- Calculate fixed discount first (if any)
+    final_discount_amount := discount_fixed;
+    
+    -- Calculate percentage discount on the gross total
+    IF discount_percent > 0 THEN
+        final_discount_amount := final_discount_amount + (final_gross_total * (discount_percent / 100.0));
+    END IF;
+    
+    -- Final amount after discounts
+    final_net_total := final_gross_total - final_discount_amount;
+    
+    -- Ensure net total is not negative
+    IF final_net_total < 0 THEN
+        final_net_total := 0;
+    END IF;
+
+    -- --------------------------------------------------------
+    -- STEP 4: Insert (New Order) or Update (Open Tab)
+    -- --------------------------------------------------------
+
+    IF open_order_id IS NOT NULL THEN
+        -- UPDATE existing Open Tab (Merge the orders)
+        UPDATE public.orders
+        SET 
+            order_items = existing_items || validated_new_items,
+            total_amount = final_net_total, -- The newly calculated total
+            discount_percentage = discount_percent, -- Update discount info
+            discount_amount = final_discount_amount,
+            -- If status was 'served' or 'partially_paid', keep it. If 'pending' change to 'preparing'.
+            status = CASE 
+                WHEN status = 'pending' THEN 'preparing' 
+                ELSE status 
+            END
+        WHERE id = open_order_id
+        RETURNING id INTO open_order_id;
+        
+        RETURN open_order_id;
+    ELSE
+        -- INSERT a New Order
+        INSERT INTO public.orders (
+            table_number, 
+            order_items, 
+            total_amount, 
+            discount_percentage, 
+            discount_amount, 
+            status
+        )
+        VALUES (
+            table_num, 
+            validated_new_items, 
+            final_net_total, 
+            discount_percent, 
+            final_discount_amount, 
+            'pending'
+        )
+        RETURNING id INTO open_order_id;
+
+        RETURN open_order_id;
+    END IF;
+END;
+$$;
+
+-- 3. Create a new RPC for the Admin to manually clear a table
+-- This function marks the open order as 'cancelled' and resets due/payment fields.
+CREATE OR REPLACE FUNCTION admin_clear_table(
+    table_num integer
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+    order_found boolean := FALSE;
+BEGIN
+    -- Find the oldest open order for this table
+    UPDATE public.orders
+    SET 
+        status = 'cancelled',
+        due_amount = 0.00,
+        cash_amount = 0.00,
+        online_amount = 0.00,
+        customer_name = NULL,
+        customer_mobile = NULL,
+        -- Optionally, log who cancelled it if we had a user_id column
+        updated_at = now()
+    WHERE table_number = table_num 
+      AND status NOT IN ('paid', 'cancelled')
+    RETURNING TRUE INTO order_found;
+
+    -- If a row was updated, the table was cleared.
+    RETURN order_found;
+
+    -- Note: The admin RLS policy must allow UPDATE on orders for this function to work if it 
+    -- were run outside SECURITY DEFINER, but since it is SECURITY DEFINER, it bypasses RLS.
+    -- However, only authenticated users (admins) should be able to call this function from the frontend.
+END;
+$$;
+
+-- 4. Add 'updated_at' column to orders table for better tracking
+ALTER TABLE public.orders
+ADD COLUMN updated_at timestamp with time zone DEFAULT now();
+
+-- 5. Update the RLS policy for the Admin to check the admin role for the clear_table RPC.
+-- This is technically redundant due to SECURITY DEFINER, but good practice for frontend invocation guard.
+-- We ensure that the Admin Management Policy for 'orders' covers ALL operations.
+-- (The existing Admin Management Policy is sufficient: "Admins can manage and view all orders")
+
+____
+-- FUNCTION: public.place_order
+
+CREATE OR REPLACE FUNCTION public.place_order(
+    table_num integer,
+    items_to_order jsonb,
+    discount_percent numeric, -- Explicitly specify argument types
+    discount_fixed numeric
+)
+RETURNS uuid 
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    order_id uuid;
+    order_total numeric := 0;
+    discount_amount numeric := 0;
+    net_total numeric := 0;
+    item_record jsonb;
+    current_status text;
+    new_order_items jsonb := '[]'::jsonb;
+BEGIN
+    -- 1. Calculate Total Amount and Prepare New Items List
+    FOR item_record IN SELECT * FROM jsonb_array_elements(items_to_order)
+    LOOP
+        SELECT 
+            (i.price * (item_record->>'qty')::integer) 
+        INTO 
+            order_total
+        FROM 
+            menus i
+        WHERE 
+            i.id = (item_record->>'id')::uuid;
+
+        -- Add item details (name, price) to the order_items array for persistence
+        SELECT 
+            jsonb_build_object(
+                'id', item_record->>'id',
+                'qty', item_record->>'qty',
+                'item', i.item_name,
+                'price', i.price
+            )
+        INTO 
+            new_order_items
+        FROM 
+            menus i
+        WHERE 
+            i.id = (item_record->>'id')::uuid;
+    END LOOP;
+
+    -- 2. Calculate Discount and Net Total (Assuming order_total now holds the sum of ALL new items)
+    -- NOTE: In a real system, discount should be applied to the combined total (existing + new items).
+    -- For simplicity here, we assume the discount is applied to the final combined total later.
+
+    -- 3. Check for Existing Open Order (Status not 'paid' or 'cancelled')
+    SELECT id, total_amount, discount_amount, status
+    INTO order_id, order_total, discount_amount, current_status
+    FROM orders
+    WHERE table_number = table_num
+      AND status NOT IN ('paid', 'cancelled')
+    ORDER BY created_at ASC
+    LIMIT 1;
+
+    -- 4. Process Order (Update Existing or Insert New)
+    IF order_id IS NOT NULL THEN
+        -- **A. UPDATE EXISTING ORDER (Adding more items)**
+        
+        -- Get existing order items and calculate existing total
+        SELECT order_items, total_amount INTO item_record, order_total
+        FROM orders WHERE id = order_id;
+        
+        -- Merge new items with existing items
+        new_order_items := item_record || new_order_items;
+
+        -- Recalculate combined total based on the complete new_order_items list
+        order_total := 0;
+        FOR item_record IN SELECT * FROM jsonb_array_elements(new_order_items)
+        LOOP
+            order_total := order_total + ((item_record->>'price')::numeric * (item_record->>'qty')::integer);
+        END LOOP;
+
+        -- Apply discount to the combined total
+        discount_amount := (order_total * discount_percent / 100) + discount_fixed;
+        net_total := order_total - discount_amount;
+
+        -- **FIX:** Only update status if the order is still 'pending'.
+        -- If it's 'preparing' or 'served', keep the current status.
+        IF current_status = 'pending' THEN
+            current_status := 'preparing'; -- Change status upon new item addition
+        END IF;
+
+        UPDATE orders
+        SET 
+            order_items = new_order_items,
+            total_amount = net_total,
+            discount_percent = discount_percent,
+            discount_amount = discount_amount,
+            -- Use the determined status: either 'preparing' (if it was pending) or the existing status (if it was served/preparing)
+            status = current_status, 
+            updated_at = now()
+        WHERE id = order_id;
+
+        RETURN order_id;
+
+    ELSE
+        -- **B. INSERT NEW ORDER (First order for this table)**
+        
+        -- Recalculate total for the new order (order_total already calculated sum of new items)
+        order_total := 0;
+        FOR item_record IN SELECT * FROM jsonb_array_elements(items_to_order)
+        LOOP
+            SELECT 
+                (i.price * (item_record->>'qty')::integer) 
+            INTO 
+                order_total
+            FROM 
+                menus i
+            WHERE 
+                i.id = (item_record->>'id')::uuid;
+        END LOOP;
+
+        discount_amount := (order_total * discount_percent / 100) + discount_fixed;
+        net_total := order_total - discount_amount;
+
+        INSERT INTO orders (table_number, order_items, total_amount, discount_percent, discount_amount, status)
+        VALUES (table_num, new_order_items, net_total, discount_percent, discount_amount, 'pending') -- <-- Status is 'pending' for brand new order
+        RETURNING id INTO order_id;
+
+        RETURN order_id;
+    END IF;
+END;
+$BODY$;
+
+-- Grant permissions if necessary
+GRANT EXECUTE ON FUNCTION public.place_order(integer, jsonb, numeric, numeric) TO authenticated, service_role;
+
+____
+DROP FUNCTION public.place_order(integer, jsonb, real, real);
+
+_____
+-- FUNCTION: public.place_order
+
+CREATE OR REPLACE FUNCTION public.place_order(
+    table_num integer,
+    items_to_order jsonb,
+    discount_percent numeric,
+    discount_fixed numeric
+)
+RETURNS uuid 
+LANGUAGE 'plpgsql'
+AS $BODY$
+DECLARE
+    order_id uuid;
+    order_total numeric := 0;
+    discount_amount numeric := 0;
+    net_total numeric := 0;
+    item_record jsonb;
+    current_status text;
+    new_order_items jsonb := '[]'::jsonb;
+BEGIN
+    -- 1. Calculate Total Amount and Prepare New Items List
+    FOR item_record IN SELECT * FROM jsonb_array_elements(items_to_order)
+    LOOP
+        SELECT 
+            (i.price * (item_record->>'qty')::integer) 
+        INTO 
+            order_total
+        FROM 
+            menus i
+        WHERE 
+            i.id = (item_record->>'id')::uuid;
+
+        -- Add item details (name, price) to the order_items array for persistence
+        SELECT 
+            jsonb_build_object(
+                'id', item_record->>'id',
+                'qty', item_record->>'qty',
+                'item', i.item_name,
+                'price', i.price
+            )
+        INTO 
+            new_order_items
+        FROM 
+            menus i
+        WHERE 
+            i.id = (item_record->>'id')::uuid;
+    END LOOP;
+
+    -- 2. Calculate Discount and Net Total (Assuming order_total now holds the sum of ALL new items)
+    -- NOTE: In a real system, discount should be applied to the combined total (existing + new items).
+    -- For simplicity here, we assume the discount is applied to the final combined total later.
+
+    -- 3. Check for Existing Open Order (Status not 'paid' or 'cancelled')
+    SELECT id, total_amount, discount_amount, status
+    INTO order_id, order_total, discount_amount, current_status
+    FROM orders
+    WHERE table_number = table_num
+      AND status NOT IN ('paid', 'cancelled')
+    ORDER BY created_at ASC
+    LIMIT 1;
+
+    -- 4. Process Order (Update Existing or Insert New)
+    IF order_id IS NOT NULL THEN
+        -- **A. UPDATE EXISTING ORDER (Adding more items)**
+        
+        -- Get existing order items and calculate existing total
+        SELECT order_items, total_amount INTO item_record, order_total
+        FROM orders WHERE id = order_id;
+        
+        -- Merge new items with existing items
+        new_order_items := item_record || new_order_items;
+
+        -- Recalculate combined total based on the complete new_order_items list
+        order_total := 0;
+        FOR item_record IN SELECT * FROM jsonb_array_elements(new_order_items)
+        LOOP
+            order_total := order_total + ((item_record->>'price')::numeric * (item_record->>'qty')::integer);
+        END LOOP;
+
+        -- Apply discount to the combined total
+        discount_amount := (order_total * discount_percent / 100) + discount_fixed;
+        net_total := order_total - discount_amount;
+
+        -- **FIX:** Only update status if the order is still 'pending'.
+        -- If it's 'preparing' or 'served', keep the current status.
+        IF current_status = 'pending' THEN
+            current_status := 'preparing'; -- Change status upon new item addition
+        END IF;
+
+        UPDATE orders
+        SET 
+            order_items = new_order_items,
+            total_amount = net_total,
+            discount_percent = discount_percent,
+            discount_amount = discount_amount,
+            -- Use the determined status: either 'preparing' (if it was pending) or the existing status (if it was served/preparing)
+            status = current_status, 
+            updated_at = now()
+        WHERE id = order_id;
+
+        RETURN order_id;
+
+    ELSE
+        -- **B. INSERT NEW ORDER (First order for this table)**
+        
+        -- Recalculate total for the new order (order_total already calculated sum of new items)
+        order_total := 0;
+        FOR item_record IN SELECT * FROM jsonb_array_elements(items_to_order)
+        LOOP
+            SELECT 
+                (i.price * (item_record->>'qty')::integer) 
+            INTO 
+                order_total
+            FROM 
+                menus i
+            WHERE 
+                i.id = (item_record->>'id')::uuid;
+        END LOOP;
+
+        discount_amount := (order_total * discount_percent / 100) + discount_fixed;
+        net_total := order_total - discount_amount;
+
+        INSERT INTO orders (table_number, order_items, total_amount, discount_percent, discount_amount, status)
+        VALUES (table_num, new_order_items, net_total, discount_percent, discount_amount, 'pending') -- <-- Status is 'pending' for brand new order
+        RETURNING id INTO order_id;
+
+        RETURN order_id;
+    END IF;
+END;
+$BODY$;
+
+-- Grant permissions if necessary
+GRANT EXECUTE ON FUNCTION public.place_order(integer, jsonb, numeric, numeric) TO authenticated, service_role;
